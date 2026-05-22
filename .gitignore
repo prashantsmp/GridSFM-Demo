@@ -344,6 +344,19 @@ paket-files/
 *.pyc
 *.egg-info/
 
+# Python virtual environment
+.venv/
+venv/
+
+# Downloaded model weights (large files — re-download via HuggingFace)
+models/
+
+# Claude Code session files
+.claude-flow/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
 # Cake - Uncomment if you are using it
 #tools/**
 #!tools/packages.config

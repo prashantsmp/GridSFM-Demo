@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GridSFM-Open · Dashboard Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #242734;
+    --border: #2e3244; --text: #e4e6ed; --text2: #9399ab;
+    --accent: #4f8ff7; --green: #34d399; --orange: #f97316;
+    --red: #ef4444; --purple: #e879f9;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    width: 1280px; height: 720px; overflow: hidden; position: relative;
+  }
+
+  /* ── SCENES ── */
+  .scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .scene.active { opacity: 1; pointer-events: all; }
+
+  /* Shared background grid texture */
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(79,143,247,0.04) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(79,143,247,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .bg-glow {
+    position: absolute; border-radius: 50%; filter: blur(120px); pointer-events: none;
+  }
+
+  /* ── PROGRESS BAR ── */
+  #progress-bar {
+    position: fixed; bottom: 0; left: 0; height: 3px;
+    background: var(--accent); z-index: 9999; transition: none;
+  }
+
+  /* ── NAV DOTS ── */
+  #nav-dots {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; z-index: 9999;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+    cursor: pointer; transition: background 0.3s;
+  }
+  .dot.active { background: var(--accent); }
+
+  /* ── PREV / NEXT ── */
+  #nav-prev, #nav-next {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    background: rgba(30,33,50,0.85); border: 1px solid var(--border);
+    color: var(--text2); font-size: 20px; width: 40px; height: 40px;
+    border-radius: 8px; cursor: pointer; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  #nav-prev:hover, #nav-next:hover { background: var(--surface2); color: var(--text); }
+  #nav-prev { left: 16px; }
+  #nav-next { right: 16px; }
+
+  /* ── SCENE LABEL ── */
+  #scene-label {
+    position: fixed; top: 16px; right: 16px;
+    font-size: 11px; color: var(--text2); letter-spacing: 0.08em;
+    text-transform: uppercase; z-index: 9999;
+  }
+
+  /* ══════════════════════════════════════════
+     SCENE 1 — TITLE
+  ══════════════════════════════════════════ */
+  #s1 { background: var(--bg); }
+  #s1 .bg-glow.a { width: 600px; height: 600px; background: rgba(79,143,247,0.08); top: -100px; left: -100px; }
+  #s1 .bg-glow.b { width: 400px; height: 400px; background: rgba(232,121,249,0.06); bottom: -80px; right: 80px; }
+
+  #s1 .content {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 0 120px;
+  }
+  #s1 .eyebrow {
+    font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600; margin-bottom: 24px;
+  }
+  #s1 .title {
+    font-size: 88px; font-weight: 800; line-height: 1; color: #fff;
+    letter-spacing: -2px;
+  }
+  #s1 .title span { color: var(--accent); }
+  #s1 .subtitle {
+    font-size: 28px; color: var(--text2); margin-top: 24px; font-weight: 400;
+    max-width: 680px; line-height: 1.4;
+  }
+  #s1 .tagline {
+    margin-top: 40px; display: flex; gap: 32px;
+  }
+  #s1 .tag {
+    font-size: 15px; color: var(--text2);
+    display: flex; align-items: center; gap: 8px;
+  }
+  #s1 .tag-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  #s1 .divider {
+    position: absolute; left: 120px; top: 50%; width: 4px; height: 200px;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+    transform: translateY(-50%); margin-left: -24px;
+  }
+  #s1 .corner-mark {
+    position: absolute; bottom: 40px; right: 120px;
+    font-size: 11px; color: var(--border); letter-spacing: 0.1em;
+  }
+
+  /* ══════════════════════════════════════════
+     SCENE 2 — NETWORK MODEL
+  ══════════════════════════════════════════ */
+  #s2 { background: var(--bg); }
+  #s2 .bg-glow.a { width: 500px; height: 500px; background: rgba(79,143,247,0.07); top: -50px; right: 50px; }
+
+  #s2 .layout {
+    position: absolute; inset: 0; display: flex;
+  }
+  #s2 .sidebar {
+    width: 240px; background: var(--surface); border-right: 2px solid var(--border);
+    display: flex; flex-direction: column; padding-top: 56px;
+  }
+  #s2 .tab {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; border-left: 3px solid transparent;
+    color: var(--text2); font-size: 13px; cursor: default;
+  }
+  #s2 .tab.active {
+    background: var(--surface2); border-left-color: var(--accent); color: var(--text);
+  }
+  #s2 .tab-num {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--border);
+    color: var(--text2); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  #s2 .tab.active .tab-num { background: var(--accent); color: #fff; }
+  #s2 .tab-title { font-weight: 600; font-size: 13px; }
+  #s2 .tab-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  #s2 .main-panel {
+    flex: 1; display: flex; flex-direction: column; padding: 24px 32px;
+  }
+  #s2 .panel-title {
+    font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 16px;
+  }
+  #s2 .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px;
+  }
+  #s2 .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+  }
+  #s2 .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 4px; }
+  #s2 .stat-val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #s2 .stat-val.accent { color: var(--accent); }
+  #s2 .stat-val.orange { color: var(--orange); }
+
+  #s2 .map-placeholder {
+    flex: 1; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); position: relative; overflow: hidden;
+  }
+  #s2 .map-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 60% 40%, rgba(79,143,247,0.08) 0%, transparent 60%);
+  }
+  #s2 .map-label {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    text-align: center;
+  }
+  #s2 .map-label .icon { font-size: 48px; margin-bottom: 8px; }
+  #s2 .map-label p { font-size: 14px; color: var(--text2); }
+
+  /* voltage legend */
+  #s2 .v-legend {
+    position: absolute; bottom: 16px; right: 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; font-size: 11px;
+  }
+  #s2 .v-legend-title { font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  #s2 .v-item { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  #s2 .v-dot { width: 10px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ══════════════════════════════════════════
+     SCENE 3 — OPF SUMMARY
+  ══════════════════════════════════════════ */
+  #s3 { background: var(--bg); }
+  #s3 .bg-glow.a { width: 500px; height: 400px; background: rgba(232,121,249,0.05); top: 50px; right: 0; }
+
+  #s3 .layout { position: absolute; inset: 0; display: flex; }
+  #s3 .sidebar { width: 240px; background: var(--surface); border-right: 2px solid var(--border); display: flex; flex-direction: column; padding-top: 56px; }
+  #s3 .tab { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-left: 3px solid transparent; color: var(--text2); font-size: 13px; }
+  #s3 .tab.active { background: var(--surface2); border-left-color: var(--accent); color: var(--text); }
+  #s3 .tab-num { width: 22px; height: 22px; border-radius: 50%; background: var(--border); color: var(--text2); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  #s3 .tab.active .tab-num { background: var(--accent); color: #fff; }
+  #s3 .tab-title { font-weight: 600; font-size: 13px; }
+  #s3 .tab-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  #s3 .main-panel { flex: 1; display: flex; flex-direction: column; padding: 24px 32px; overflow: hidden; }
+  #s3 .panel-title { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 16px; }
+
+  #s3 table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #s3 th { text-align: left; padding: 8px 12px; background: var(--surface2); color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); }
+  #s3 td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  #s3 tr.gsfm-row { background: rgba(232,121,249,0.07); }
+  #s3 tr.gsfm-row td { color: #fff; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
+  }
+  .badge-green { background: rgba(52,211,153,0.15); color: var(--green); }
+  .badge-ml { background: rgba(232,121,249,0.15); color: var(--purple); }
+
+  #s3 .note {
+    margin-top: 16px; font-size: 12px; color: var(--text2); line-height: 1.5;
+    padding: 12px 16px; background: var(--surface); border-radius: 6px;
+    border-left: 3px solid var(--accent);
+  }
+  #s3 .speedup {
+    display: inline; font-size: 24px; font-weight: 800; color: var(--accent);
+  }
+
+  /* ══════════════════════════════════════════
+     SCENE 4 — ECONOMIC DISPATCH
+  ══════════════════════════════════════════ */
+  #s4 { background: var(--bg); }
+  #s4 .bg-glow.a { width: 400px; height: 400px; background: rgba(52,211,153,0.05); bottom: 0; left: 240px; }
+
+  #s4 .layout { position: absolute; inset: 0; display: flex; }
+  #s4 .sidebar { width: 240px; background: var(--surface); border-right: 2px solid var(--border); display: flex; flex-direction: column; padding-top: 56px; }
+  #s4 .tab { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-left: 3px solid transparent; color: var(--text2); font-size: 13px; }
+  #s4 .tab.active { background: var(--surface2); border-left-color: var(--accent); color: var(--text); }
+  #s4 .tab-num { width: 22px; height: 22px; border-radius: 50%; background: var(--border); color: var(--text2); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  #s4 .tab.active .tab-num { background: var(--accent); color: #fff; }
+  #s4 .tab-title { font-weight: 600; font-size: 13px; }
+  #s4 .tab-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  #s4 .main-panel { flex: 1; display: flex; flex-direction: column; padding: 24px 32px; }
+  #s4 .panel-title { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 16px; }
+
+  #s4 .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  #s4 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  #s4 .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 4px; }
+  #s4 .stat-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  #s4 .fuel-bar-wrap { margin-bottom: 12px; }
+  #s4 .fuel-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; }
+  #s4 .fuel-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: rgba(0,0,0,0.7); }
+  #s4 .fuel-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+  #s4 .fuel-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  #s4 .fuel-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  #s4 .toggle-row { display: flex; gap: 6px; margin-bottom: 16px; }
+  #s4 .toggle-btn {
+    padding: 5px 16px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    border: 1px solid var(--border); color: var(--text2); background: transparent;
+  }
+  #s4 .toggle-btn.gsfm { background: rgba(232,121,249,0.15); color: var(--purple); border-color: var(--purple); }
+
+  #s4 .map-node-legend {
+    margin-top: 16px; font-size: 12px; color: var(--text2); display: flex; gap: 24px;
+  }
+  #s4 .map-node { display: flex; align-items: center; gap: 6px; }
+
+  /* ══════════════════════════════════════════
+     SCENE 5 — LINE CONGESTION
+  ══════════════════════════════════════════ */
+  #s5 { background: var(--bg); }
+  #s5 .bg-glow.a { width: 450px; height: 350px; background: rgba(239,68,68,0.05); top: 0; right: 100px; }
+
+  #s5 .layout { position: absolute; inset: 0; display: flex; }
+  #s5 .sidebar { width: 240px; background: var(--surface); border-right: 2px solid var(--border); display: flex; flex-direction: column; padding-top: 56px; }
+  #s5 .tab { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-left: 3px solid transparent; color: var(--text2); font-size: 13px; }
+  #s5 .tab.active { background: var(--surface2); border-left-color: var(--accent); color: var(--text); }
+  #s5 .tab-num { width: 22px; height: 22px; border-radius: 50%; background: var(--border); color: var(--text2); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  #s5 .tab.active .tab-num { background: var(--accent); color: #fff; }
+  #s5 .tab-title { font-weight: 600; font-size: 13px; }
+  #s5 .tab-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  #s5 .main-panel { flex: 1; display: flex; flex-direction: column; padding: 24px 32px; }
+  #s5 .panel-title { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 16px; }
+
+  #s5 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  #s5 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  #s5 .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 4px; }
+  #s5 .stat-val { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  #s5 .congestion-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
+  #s5 .congestion-table th { text-align: left; padding: 7px 10px; background: var(--surface2); color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); }
+  #s5 .congestion-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+
+  #s5 .cong-legend { display: flex; flex-direction: column; gap: 5px; }
+  #s5 .cong-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); }
+  #s5 .cong-bar { height: 6px; border-radius: 3px; }
+
+  /* ══════════════════════════════════════════
+     SCENE 6 — OUTRO
+  ══════════════════════════════════════════ */
+  #s6 { background: var(--bg); }
+  #s6 .bg-glow.a { width: 700px; height: 700px; background: rgba(79,143,247,0.07); top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+  #s6 .content {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 60px;
+  }
+  #s6 .top-label {
+    font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--text2); margin-bottom: 48px;
+  }
+  #s6 .cards-grid {
+    display: grid; grid-template-columns: repeat(3, 220px); gap: 16px; margin-bottom: 48px;
+  }
+  #s6 .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; text-align: center;
+  }
+  #s6 .card-val { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #s6 .card-label { font-size: 12px; color: var(--text2); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #s6 .bottom-link { font-size: 13px; color: var(--text2); }
+  #s6 .bottom-link span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ════════════════ SCENE 1: TITLE ════════════════ -->
+<div id="s1" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="bg-glow b"></div>
+  <div class="divider" id="s1-divider"></div>
+  <div class="content">
+    <div class="eyebrow" id="s1-eyebrow">Microsoft Research · Neural Power Grid</div>
+    <div class="title" id="s1-title">Grid<span>SFM</span>-Open</div>
+    <div class="subtitle" id="s1-subtitle">AC Optimal Power Flow solved by a neural network — Texas grid demo</div>
+    <div class="tagline" id="s1-tagline">
+      <div class="tag"><div class="tag-dot"></div>3,889 Buses</div>
+      <div class="tag"><div class="tag-dot"></div>6,852 Branches</div>
+      <div class="tag"><div class="tag-dot"></div>2.4s Inference</div>
+      <div class="tag"><div class="tag-dot"></div>99.2% Feasibility</div>
+    </div>
+  </div>
+  <div class="corner-mark" id="s1-corner">GridSFM-Open v1.0 · HuggingFace</div>
+</div>
+
+<!-- ════════════════ SCENE 2: NETWORK MODEL ════════════════ -->
+<div id="s2" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="layout">
+    <div class="sidebar" id="s2-sidebar">
+      <div class="tab active"><div class="tab-num">1</div><div><div class="tab-title">Network Model</div><div class="tab-desc">Topology, generators & loads</div></div></div>
+      <div class="tab"><div class="tab-num">2</div><div><div class="tab-title">OPF Summary</div><div class="tab-desc">DC & AC solver results</div></div></div>
+      <div class="tab"><div class="tab-num">3</div><div><div class="tab-title">Economic Dispatch</div><div class="tab-desc">Generator output & fuel mix</div></div></div>
+      <div class="tab"><div class="tab-num">4</div><div><div class="tab-title">Line Congestion</div><div class="tab-desc">Branch loading & bottlenecks</div></div></div>
+    </div>
+    <div class="main-panel">
+      <div class="panel-title" id="s2-title">Tab 1 · Network Model — Texas (4 PM snapshot)</div>
+      <div class="stats-grid" id="s2-stats">
+        <div class="stat"><div class="stat-label">Buses</div><div class="stat-val accent">3,889</div></div>
+        <div class="stat"><div class="stat-label">Transmission Lines</div><div class="stat-val">5,890</div></div>
+        <div class="stat"><div class="stat-label">Transformers</div><div class="stat-val">962</div></div>
+        <div class="stat"><div class="stat-label">Generators</div><div class="stat-val">509</div></div>
+        <div class="stat"><div class="stat-label">Total Load</div><div class="stat-val">74,049 MW</div></div>
+        <div class="stat"><div class="stat-label">Total Capacity</div><div class="stat-val orange">127,000 MW</div></div>
+        <div class="stat"><div class="stat-label">HVDC Lines</div><div class="stat-val">0</div></div>
+        <div class="stat"><div class="stat-label">Voltage Levels</div><div class="stat-val">7</div></div>
+      </div>
+      <div class="map-placeholder" id="s2-map">
+        <div class="map-bg"></div>
+        <div class="map-label">
+          <div class="icon">🗺️</div>
+          <p>Interactive Leaflet map in the live dashboard<br>Buses sized by load · Lines colored by voltage kV</p>
+        </div>
+        <div class="v-legend" id="s2-legend">
+          <div class="v-legend-title">Voltage Level</div>
+          <div class="v-item"><div class="v-dot" style="background:#FF0000"></div> 500 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#FF6600"></div> 345 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#FFD700"></div> 230 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#32CD32"></div> 138 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#00CED1"></div> 115 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#4169E1"></div> 69 kV</div>
+          <div class="v-item"><div class="v-dot" style="background:#D3D3D3"></div> Other</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ SCENE 3: OPF SUMMARY ════════════════ -->
+<div id="s3" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="layout">
+    <div class="sidebar" id="s3-sidebar">
+      <div class="tab"><div class="tab-num">1</div><div><div class="tab-title">Network Model</div><div class="tab-desc">Topology, generators & loads</div></div></div>
+      <div class="tab active"><div class="tab-num">2</div><div><div class="tab-title">OPF Summary</div><div class="tab-desc">DC & AC solver results</div></div></div>
+      <div class="tab"><div class="tab-num">3</div><div><div class="tab-title">Economic Dispatch</div><div class="tab-desc">Generator output & fuel mix</div></div></div>
+      <div class="tab"><div class="tab-num">4</div><div><div class="tab-title">Line Congestion</div><div class="tab-desc">Branch loading & bottlenecks</div></div></div>
+    </div>
+    <div class="main-panel">
+      <div class="panel-title" id="s3-title">Tab 2 · OPF Summary — Three Solvers Compared</div>
+      <table id="s3-table">
+        <thead>
+          <tr><th>Time</th><th>Solver</th><th>Status</th><th>Cost ($/hr)</th><th>$/MWh</th><th>Solve Time</th></tr>
+        </thead>
+        <tbody>
+          <tr id="s3-r1">
+            <td>4 PM</td><td><b>DC-OPF</b></td>
+            <td><span class="badge badge-green">✓ SOLVED</span></td>
+            <td>$1,089,234</td><td>$14.71</td><td>8.2 s</td>
+          </tr>
+          <tr id="s3-r2">
+            <td>4 PM</td><td><b>AC-OPF</b></td>
+            <td><span class="badge badge-green">✓ SOLVED</span></td>
+            <td>$1,112,891</td><td>$15.03</td><td>47.1 s</td>
+          </tr>
+          <tr class="gsfm-row" id="s3-r3">
+            <td>4 PM</td><td><b style="color:var(--purple)">GridSFM</b></td>
+            <td><span class="badge badge-ml">⚙ ML PREDICTION</span></td>
+            <td>$1,140,874</td><td>$15.41</td>
+            <td style="color:var(--green);font-weight:700">2.4 s</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="note" id="s3-note">
+        GridSFM delivers a near-optimal solution <span class="speedup">20×</span> faster than traditional AC-OPF — at 2.5% cost deviation. DC-OPF is fast but ignores voltage physics. AC-OPF is accurate but slow. GridSFM gives you both.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ SCENE 4: ECONOMIC DISPATCH ════════════════ -->
+<div id="s4" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="layout">
+    <div class="sidebar" id="s4-sidebar">
+      <div class="tab"><div class="tab-num">1</div><div><div class="tab-title">Network Model</div><div class="tab-desc">Topology, generators & loads</div></div></div>
+      <div class="tab"><div class="tab-num">2</div><div><div class="tab-title">OPF Summary</div><div class="tab-desc">DC & AC solver results</div></div></div>
+      <div class="tab active"><div class="tab-num">3</div><div><div class="tab-title">Economic Dispatch</div><div class="tab-desc">Generator output & fuel mix</div></div></div>
+      <div class="tab"><div class="tab-num">4</div><div><div class="tab-title">Line Congestion</div><div class="tab-desc">Branch loading & bottlenecks</div></div></div>
+    </div>
+    <div class="main-panel">
+      <div class="panel-title" id="s4-title">Tab 3 · Economic Dispatch — Generator Fuel Mix</div>
+      <div class="toggle-row" id="s4-toggle">
+        <div class="toggle-btn">DC</div>
+        <div class="toggle-btn">AC</div>
+        <div class="toggle-btn gsfm">GSFM ▸ active</div>
+      </div>
+      <div class="stats-row" id="s4-stats">
+        <div class="stat"><div class="stat-label">Total Generation</div><div class="stat-val">76,543 MW</div></div>
+        <div class="stat"><div class="stat-label">Total Load</div><div class="stat-val">74,049 MW</div></div>
+        <div class="stat"><div class="stat-label">System Losses</div><div class="stat-val" style="color:var(--orange)">3.4%</div></div>
+        <div class="stat"><div class="stat-label">Dispatched Gens</div><div class="stat-val" style="color:var(--green)">487</div></div>
+      </div>
+      <div class="fuel-bar-wrap" id="s4-fuel">
+        <div class="fuel-bar">
+          <div class="fuel-seg" style="background:#4ECDC4;width:52%">52%</div>
+          <div class="fuel-seg" style="background:#FF6B6B;width:18%">18%</div>
+          <div class="fuel-seg" style="background:#96CEB4;width:15%">15%</div>
+          <div class="fuel-seg" style="background:#4A4A4A;width:10%">10%</div>
+          <div class="fuel-seg" style="background:#45B7D1;width:5%">5%</div>
+        </div>
+        <div class="fuel-legend">
+          <div class="fuel-item"><div class="fuel-dot" style="background:#4ECDC4"></div>Gas — 39,800 MW (52%)</div>
+          <div class="fuel-item"><div class="fuel-dot" style="background:#FF6B6B"></div>Nuclear — 13,778 MW (18%)</div>
+          <div class="fuel-item"><div class="fuel-dot" style="background:#96CEB4"></div>Wind — 11,481 MW (15%)</div>
+          <div class="fuel-item"><div class="fuel-dot" style="background:#4A4A4A"></div>Coal — 7,654 MW (10%)</div>
+          <div class="fuel-item"><div class="fuel-dot" style="background:#45B7D1"></div>Hydro — 3,827 MW (5%)</div>
+        </div>
+      </div>
+      <div class="map-node-legend" id="s4-legend">
+        <div class="map-node">⚡ Generator markers sized by dispatch MW</div>
+        <div class="map-node">🔶 Branch lines colored by active power flow</div>
+        <div class="map-node">🔵 Load buses shown as small dots</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ SCENE 5: LINE CONGESTION ════════════════ -->
+<div id="s5" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="layout">
+    <div class="sidebar" id="s5-sidebar">
+      <div class="tab"><div class="tab-num">1</div><div><div class="tab-title">Network Model</div></div></div>
+      <div class="tab"><div class="tab-num">2</div><div><div class="tab-title">OPF Summary</div></div></div>
+      <div class="tab"><div class="tab-num">3</div><div><div class="tab-title">Economic Dispatch</div></div></div>
+      <div class="tab active"><div class="tab-num">4</div><div><div class="tab-title">Line Congestion</div><div class="tab-desc">Branch loading & bottlenecks</div></div></div>
+    </div>
+    <div class="main-panel">
+      <div class="panel-title" id="s5-title">Tab 4 · Line Congestion — Thermal Loading</div>
+      <div class="stats-row" id="s5-stats">
+        <div class="stat"><div class="stat-label">Branches Analyzed</div><div class="stat-val accent">6,852</div></div>
+        <div class="stat"><div class="stat-label">Median Loading</div><div class="stat-val">8.3%</div></div>
+        <div class="stat"><div class="stat-label">Max Loading</div><div class="stat-val" style="color:var(--red)">97.4%</div></div>
+        <div class="stat" style="grid-column: span 1"><div class="stat-label">&gt;90% Loaded</div><div class="stat-val" style="color:var(--red)">12</div></div>
+        <div class="stat"><div class="stat-label">&gt;50% Loaded</div><div class="stat-val" style="color:var(--orange)">89</div></div>
+        <div class="stat"><div class="stat-label">Overloaded</div><div class="stat-val" style="color:var(--green)">0</div></div>
+      </div>
+      <div style="display:flex;gap:24px;flex:1">
+        <div style="flex:1">
+          <table class="congestion-table" id="s5-table">
+            <thead><tr><th>Branch</th><th>From</th><th>To</th><th style="text-align:right">Flow</th><th style="text-align:right">Rating</th><th style="text-align:right">Loading</th></tr></thead>
+            <tbody>
+              <tr id="s5-r1"><td>4821</td><td>Houston N</td><td>Houston S</td><td style="text-align:right">923 MW</td><td style="text-align:right">948 MW</td><td style="text-align:right;color:#ef4444;font-weight:700">97.4%</td></tr>
+              <tr id="s5-r2"><td>3102</td><td>Dallas W</td><td>Fort Worth E</td><td style="text-align:right">784 MW</td><td style="text-align:right">870 MW</td><td style="text-align:right;color:#ef4444;font-weight:700">90.1%</td></tr>
+              <tr id="s5-r3"><td>2067</td><td>Austin N</td><td>Taylor</td><td style="text-align:right">512 MW</td><td style="text-align:right">600 MW</td><td style="text-align:right;color:#db2777;font-weight:700">85.3%</td></tr>
+              <tr id="s5-r4"><td>1544</td><td>San Antonio</td><td>New Braunfels</td><td style="text-align:right">398 MW</td><td style="text-align:right">500 MW</td><td style="text-align:right;color:#f97316;font-weight:700">79.6%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cong-legend" id="s5-legend" style="width:180px;padding-top:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px">Color Scale</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#991b1b;width:40px"></div>≥ 100%</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#ef4444;width:36px"></div>90–99%</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#db2777;width:30px"></div>70–89%</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#f97316;width:24px"></div>50–69%</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#facc15;width:18px"></div>20–49%</div>
+          <div class="cong-item"><div class="cong-bar" style="background:#555;width:12px"></div>&lt; 20%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ SCENE 6: OUTRO ════════════════ -->
+<div id="s6" class="scene">
+  <div class="bg-grid"></div>
+  <div class="bg-glow a"></div>
+  <div class="content">
+    <div class="top-label" id="s6-label">GridSFM-Open · Results Summary</div>
+    <div class="cards-grid">
+      <div class="card" id="s6-c1">
+        <div class="card-val" style="color:var(--accent)">3,889</div>
+        <div class="card-label">Buses Solved</div>
+      </div>
+      <div class="card" id="s6-c2">
+        <div class="card-val" style="color:var(--accent)">6,852</div>
+        <div class="card-label">Branch Flows</div>
+      </div>
+      <div class="card" id="s6-c3">
+        <div class="card-val" style="color:var(--green)">2.4s</div>
+        <div class="card-label">Inference Time</div>
+      </div>
+      <div class="card" id="s6-c4">
+        <div class="card-val" style="color:var(--green)">99.2%</div>
+        <div class="card-label">Feasibility Score</div>
+      </div>
+      <div class="card" id="s6-c5">
+        <div class="card-val" style="color:var(--purple)">$1.14M</div>
+        <div class="card-label">Predicted Cost / hr</div>
+      </div>
+      <div class="card" id="s6-c6">
+        <div class="card-val" style="color:var(--orange)">2.5%</div>
+        <div class="card-label">Cost Deviation vs AC</div>
+      </div>
+    </div>
+    <div class="bottom-link" id="s6-link">
+      <span>microsoft/GridSFM_Open</span> · HuggingFace · Live at localhost:8050
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ UI CHROME ════════════════ -->
+<div id="progress-bar"></div>
+<div id="nav-dots">
+  <div class="dot active" data-scene="0"></div>
+  <div class="dot" data-scene="1"></div>
+  <div class="dot" data-scene="2"></div>
+  <div class="dot" data-scene="3"></div>
+  <div class="dot" data-scene="4"></div>
+  <div class="dot" data-scene="5"></div>
+</div>
+<button id="nav-prev">‹</button>
+<button id="nav-next">›</button>
+<div id="scene-label">1 / 6</div>
+
+<script>
+const scenes = [
+  document.getElementById('s1'),
+  document.getElementById('s2'),
+  document.getElementById('s3'),
+  document.getElementById('s4'),
+  document.getElementById('s5'),
+  document.getElementById('s6'),
+];
+const dots = document.querySelectorAll('.dot');
+const progressBar = document.getElementById('progress-bar');
+const sceneLabel = document.getElementById('scene-label');
+let current = 0;
+let animating = false;
+
+const SCENE_NAMES = [
+  'Intro', 'Network Model', 'OPF Summary',
+  'Economic Dispatch', 'Line Congestion', 'Summary'
+];
+
+// ─── Per-scene entrance animations ───
+function animateIn(idx) {
+  const tl = gsap.timeline();
+  if (idx === 0) {
+    tl.from('#s1-divider',   { scaleY: 0, duration: 0.6, ease: 'power3.out' }, 0.1)
+      .from('#s1-eyebrow',   { y: 20, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.2)
+      .from('#s1-title',     { y: 50, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0.4)
+      .from('#s1-subtitle',  { y: 30, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.7)
+      .from('#s1-tagline',   { y: 20, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.95)
+      .from('#s1-corner',    { opacity: 0, duration: 0.4 }, 1.2);
+  } else if (idx === 1) {
+    tl.from('#s2-sidebar',   { x: -30, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.1)
+      .from('#s2-title',     { y: -20, opacity: 0, duration: 0.4, ease: 'power2.out' }, 0.3)
+      .from('#s2-stats .stat', { y: 20, opacity: 0, duration: 0.4, stagger: 0.07, ease: 'power2.out' }, 0.5)
+      .from('#s2-map',       { opacity: 0, scale: 0.97, duration: 0.5, ease: 'power2.out' }, 0.9)
+      .from('#s2-legend',    { x: 20, opacity: 0, duration: 0.4, ease: 'power2.out' }, 1.1);
+  } else if (idx === 2) {
+    tl.from('#s3-sidebar',   { x: -30, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.1)
+      .from('#s3-title',     { y: -20, opacity: 0, duration: 0.4, ease: 'power2.out' }, 0.3)
+      .from('#s3-table',     { y: 20, opacity: 0, duration: 0.5, ease: 'expo.out' }, 0.5)
+      .from('#s3-r1',        { x: -30, opacity: 0, duration: 0.35, ease: 'power2.out' }, 0.65)
+      .from('#s3-r2',        { x: -30, opacity: 0, duration: 0.35, ease: 'power2.out' }, 0.8)
+      .from('#s3-r3',        { x: -30, opacity: 0, duration: 0.4, ease: 'expo.out' }, 0.95)
+      .from('#s3-note',      { y: 20, opacity: 0, duration: 0.5, ease: 'power2.out' }, 1.2);
+  } else if (idx === 3) {
+    tl.from('#s4-sidebar',   { x: -30, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.1)
+      .from('#s4-title',     { y: -20, opacity: 0, duration: 0.4, ease: 'power2.out' }, 0.3)
+      .from('#s4-toggle',    { y: 15, opacity: 0, duration: 0.35, ease: 'power2.out' }, 0.45)
+      .from('#s4-stats .stat', { y: 20, opacity: 0, duration: 0.35, stagger: 0.08, ease: 'power2.out' }, 0.6)
+      .from('#s4-fuel',      { opacity: 0, scaleX: 0.8, duration: 0.6, ease: 'expo.out', transformOrigin: 'left center' }, 0.9)
+      .from('#s4-legend',    { y: 15, opacity: 0, duration: 0.4, ease: 'power2.out' }, 1.3);
+  } else if (idx === 4) {
+    tl.from('#s5-sidebar',   { x: -30, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.1)
+      .from('#s5-title',     { y: -20, opacity: 0, duration: 0.4, ease: 'power2.out' }, 0.3)
+      .from('#s5-stats .stat', { y: 20, opacity: 0, duration: 0.35, stagger: 0.07, ease: 'power2.out' }, 0.5)
+      .from('#s5-table',     { opacity: 0, y: 15, duration: 0.4, ease: 'power2.out' }, 0.85)
+      .from('#s5-r1',        { x: -20, opacity: 0, duration: 0.3, ease: 'power2.out' }, 0.95)
+      .from('#s5-r2',        { x: -20, opacity: 0, duration: 0.3, ease: 'power2.out' }, 1.05)
+      .from('#s5-r3',        { x: -20, opacity: 0, duration: 0.3, ease: 'power2.out' }, 1.15)
+      .from('#s5-r4',        { x: -20, opacity: 0, duration: 0.3, ease: 'power2.out' }, 1.25)
+      .from('#s5-legend',    { x: 20, opacity: 0, duration: 0.5, ease: 'power2.out' }, 1.0);
+  } else if (idx === 5) {
+    tl.from('#s6-label',     { y: -20, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.2)
+      .from('#s6-c1, #s6-c2, #s6-c3', { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: 'expo.out' }, 0.4)
+      .from('#s6-c4, #s6-c5, #s6-c6', { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: 'expo.out' }, 0.7)
+      .from('#s6-link',      { opacity: 0, duration: 0.5 }, 1.2);
+  }
+}
+
+// ─── Scene switch ───
+function goTo(idx, dir = 1) {
+  if (animating || idx === current) return;
+  animating = true;
+
+  const outEl = scenes[current];
+  const inEl  = scenes[idx];
+  const xOut  = dir * -80;
+  const xIn   = dir * 80;
+
+  gsap.to(outEl, {
+    x: xOut, opacity: 0, duration: 0.35, ease: 'power2.in',
+    onComplete: () => {
+      outEl.classList.remove('active');
+      gsap.set(outEl, { x: 0 });
+
+      current = idx;
+      updateNav();
+
+      gsap.set(inEl, { x: xIn, opacity: 0 });
+      inEl.classList.add('active');
+      gsap.to(inEl, {
+        x: 0, opacity: 1, duration: 0.45, ease: 'power2.out',
+        onComplete: () => {
+          animateIn(idx);
+          animating = false;
+        }
+      });
+    }
+  });
+}
+
+function updateNav() {
+  dots.forEach((d, i) => d.classList.toggle('active', i === current));
+  sceneLabel.textContent = `${current + 1} / ${scenes.length}  ·  ${SCENE_NAMES[current]}`;
+  gsap.to(progressBar, {
+    width: `${((current + 1) / scenes.length) * 100}%`,
+    duration: 0.4, ease: 'power2.out'
+  });
+}
+
+// ─── Init ───
+scenes[0].classList.add('active');
+animateIn(0);
+updateNav();
+
+document.getElementById('nav-next').addEventListener('click', () => {
+  if (current < scenes.length - 1) goTo(current + 1, 1);
+});
+document.getElementById('nav-prev').addEventListener('click', () => {
+  if (current > 0) goTo(current - 1, -1);
+});
+dots.forEach(d => {
+  d.addEventListener('click', () => {
+    const idx = parseInt(d.dataset.scene);
+    goTo(idx, idx > current ? 1 : -1);
+  });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (current < scenes.length - 1) goTo(current + 1, 1); }
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); if (current > 0) goTo(current - 1, -1); }
+});
+</script>
+</body>
+</html>
